@@ -3,14 +3,14 @@ window.APP_META = {
   name: 'Storytime',
   short: 'Storytime',
   tagline: 'Your reading list, at your libraries',
-  version: '1.3.2',
+  version: '1.4.0',
   /* Support and shop links. Leave empty to hide them.
      kofi: her Ko-fi page address, e.g. 'https://ko-fi.com/yourname' (adds a Support card to Home and About).
      bookshopId: a Bookshop.org affiliate number (turns bookshop links into affiliate links, with a notice). */
   kofi: 'https://ko-fi.com/isaymotion',
   bookshopId: '',
   repo: 'storytime',
-  attribution: 'App created by Isabella Navarro, MD. Latest version November 2026. isaymotion@gmail.com'
+  attribution: 'App created by Isabella Navarro, MD. Latest version December 2026. isaymotion@gmail.com'
 };
 
 /* Other isaymotion apps, listed as the last group ("Other apps") in the menu. External links only:
