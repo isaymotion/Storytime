@@ -152,7 +152,7 @@
     }
     var opts = document.querySelectorAll('[data-theme-opt]');
     for (var i = 0; i < opts.length; i++) opts[i].setAttribute('aria-pressed', opts[i].getAttribute('data-theme-opt') === mode ? 'true' : 'false');
-    var radios = document.querySelectorAll('input[name="theme"]');   // the Theme segment on the About page
+    var radios = document.querySelectorAll('input[name="theme"], input[name="panelTheme"]');   // the Theme segment on the About page and in the Display sheet
     for (var j = 0; j < radios.length; j++) radios[j].checked = radios[j].value === mode;
   }
   function setTheme(mode) {
@@ -196,18 +196,26 @@
     if (!btn) return;
     var panel = document.createElement('div');
     panel.className = 'text-size-panel'; panel.id = 'textSizePanel'; panel.hidden = true;
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', t('textsize.title'));
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', t('display.title'));
     document.body.appendChild(panel);
     function build() {
       var cur = String(store.get('textSize', '100'));
-      panel.setAttribute('aria-label', t('textsize.title'));
-      panel.innerHTML = '<p class="text-size-panel__title">' + esc(t('textsize.title')) + '</p><div class="seg">' + TEXT_SIZES.map(function (z, i) {
+      panel.setAttribute('aria-label', t('display.title'));
+      var th = document.documentElement.getAttribute('data-theme') || 'auto';
+      panel.innerHTML = '<div class="sheet__grip" aria-hidden="true"></div><div class="sheet__head"><h2 class="sheet__title">' + esc(t('display.title')) + '</h2><button type="button" class="btn sheet__done" data-close-panel>' + esc(t('display.done')) + '</button></div>' +
+        '<p class="text-size-panel__title">' + esc(t('textsize.title')) + '</p><div class="seg">' + TEXT_SIZES.map(function (z, i) {
         return '<label><input type="radio" name="textSize" value="' + z[0] + '"' + (cur === z[0] ? ' checked' : '') + '><span style="font-size:' + (0.82 + i * 0.1).toFixed(2) + 'rem">' + esc(t(z[1])) + '</span></label>';
-      }).join('') + '</div>' + (window.Skins ? Skins.pickerHTML(t('skin.title')) : '');
+      }).join('') + '</div>' +
+        '<p class="text-size-panel__title">' + esc(t('theme.title')) + '</p><div class="seg">' + ['auto', 'light', 'dark'].map(function (m) {
+          return '<label><input type="radio" name="panelTheme" value="' + m + '"' + (th === m ? ' checked' : '') + '><span>' + esc(t('theme.' + m)) + '</span></label>';
+        }).join('') + '</div>' + (window.Skins ? Skins.pickerHTML(t('skin.title')) : '');
     }
     function open() { build(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); var f = panel.querySelector('input:checked'); if (f) f.focus(); }
     function close() { if (panel.hidden) return; panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (panel.hidden) open(); else close(); });
+    panel.addEventListener('click', function (e) { if (e.target.closest('[data-close-panel]')) { close(); btn.focus(); } });
+    panel.addEventListener('change', function (e) { if (e.target.name === 'panelTheme') setTheme(e.target.value); });
+    window.openDisplayPanel = function () { setTimeout(open, 0); };
     panel.addEventListener('change', function (e) {
       if (e.target.name === 'skin' && window.Skins) Skins.set(e.target.value);
       if (e.target.name === 'textSize') { store.set('textSize', e.target.value); applyTextSize(e.target.value); syncSizeRadios(e.target.value); }
@@ -291,6 +299,13 @@
   document.getElementById('nav-close').addEventListener('click', function () { closeDrawer(); if (menuBtn) menuBtn.focus(); });
   backdrop.addEventListener('click', closeDrawer);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) { closeDrawer(); if (menuBtn) menuBtn.focus(); } });
+  sidenav.addEventListener('click', function (e) {
+    var m = e.target.closest('[data-more]');
+    if (!m) return;
+    closeDrawer();
+    if (m.getAttribute('data-more') === 'display' && window.openDisplayPanel) window.openDisplayPanel();
+    if (m.getAttribute('data-more') === 'backup') { var bk = document.getElementById('backup'); if (bk) bk.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   sidenav.addEventListener('click', function (e) { var a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) closeDrawer(); });
   /* ---------- Sidebar button: three views on iPad and desktop ----------
      Wide screens (sidebar docked, 1000px and up): sidebar shown -> sidebar hidden -> full screen -> shown.
@@ -450,6 +465,10 @@
         return '<li><a class="nav-item" href="' + esc(a.href) + '" target="_blank" rel="noopener">' + icon('external') + '<span>' + esc(a.name) + '</span><span class="sr-only"> ' + esc(t('nav.newTab')) + '</span></a></li>';
       }).join('') + '</ul></div>';
     }
+    html += '<div class="nav-group nav-group--more"><ul>' +
+      '<li><button type="button" class="nav-item" data-more="display"><span class="nav-item__aa" aria-hidden="true">A<small>A</small></span><span>' + esc(t('more.display')) + '</span></button></li>' +
+      '<li><button type="button" class="nav-item" data-more="backup"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + esc(t('more.backup')) + '</span></button></li>' +
+      '</ul></div>';
     document.getElementById('sidenav-body').innerHTML = html;
     var tabs = document.querySelectorAll('.tabbar [data-tab]');
     var key = currentKey();
@@ -562,10 +581,35 @@
     }
   });
   suggestBox.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  /* Phones: the search field lives behind the top bar's search icon and opens full screen */
+  function isPhone() { return window.matchMedia('(max-width: 720px)').matches; }
+  function openSearch() { document.body.classList.add('search-open'); qInput.focus(); if (qInput.value.trim()) openSuggest(qInput.value); }
+  function closeSearch() { document.body.classList.remove('search-open'); closeSuggest(); }
+  window.openSearch = function () { if (isPhone()) openSearch(); else { qInput.focus(); qInput.select(); } };
+  var searchBtn = document.getElementById('search-btn'), searchCancel = document.getElementById('search-cancel');
+  if (searchBtn) searchBtn.addEventListener('click', function () { openSearch(); });
+  if (searchCancel) searchCancel.addEventListener('click', function () { qInput.value = ''; closeSearch(); if (searchBtn) searchBtn.focus(); });
+  qInput.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('search-open')) closeSearch(); });
+  window.addEventListener('hashchange', function () { if (document.body.classList.contains('search-open')) closeSearch(); });
   qInput.addEventListener('blur', function () { setTimeout(closeSuggest, 120); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.matches && e.target.matches('input, textarea, select'))) { e.preventDefault(); qInput.focus(); qInput.select(); }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.matches && e.target.matches('input, textarea, select'))) { e.preventDefault(); window.openSearch(); qInput.select(); }
   });
+
+  /* ===== Hub home pieces (Dec 2026): eyebrow + headline + search field, one main card, tiles, one What's-new line ===== */
+  function homeTop(eyebrow, headline) {
+    return '<div class="home2__head"><p class="home2__eyebrow">' + esc(eyebrow) + '</p><h1 class="home2__h">' + esc(headline) + '</h1></div>' +
+      '<button type="button" class="home2__search" data-open-search><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>' + esc(t('search.placeholder')) + '</span></button>';
+  }
+  function homeCard(href, kicker, title, meta) {
+    return '<a class="resume" href="' + esc(href) + '"><span class="resume__ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="resume__body"><span class="resume__k">' + esc(kicker) + '</span><span class="resume__t">' + esc(title) + '</span>' + (meta ? '<span class="resume__m">' + esc(meta) + '</span>' : '') + '</span><svg class="resume__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
+  }
+  function hubTile(href, ico, title, meta) { return '<a class="hub" href="' + esc(href) + '">' + icon(ico, 'hub__ico') + '<span class="hub__t">' + esc(title) + '</span>' + (meta ? '<span class="hub__m">' + esc(meta) + '</span>' : '') + '</a>'; }
+  function homeNews() {
+    var e = CHANGELOG[0]; if (!e) return '';
+    return '<a class="home2__news" href="#/whats-new">' + (unseenNews().length ? '<span class="home2__dot" aria-hidden="true"></span>' : '') + '<span>' + esc(tf('home.newIn', { version: e.version, title: e.title })) + '</span><span class="home2__see">' + esc(t('home.see')) + '</span></a>';
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-open-search]') && window.openSearch) window.openSearch(); });
 
   /* ===== Views ===== */
   var VIEWS = {};
@@ -1132,7 +1176,7 @@
     var due = libs.map(renewNote).map(function (n, i) { return n ? '<li><strong>' + esc(libs[i].name) + ':</strong> ' + esc(n) + '</li>' : ''; }).join('');
     var body;
     if (!ready) {
-      body = '<h2 class="home__h">Two steps to start</h2>' +
+      body = '<h2 class="home2__sub">Two steps to start</h2>' +
         '<a class="row" href="#/import"><span class="row__num">' + (books.length ? '✓' : '1') + '</span><span><h3>Bring in your reading list</h3><p>' + (books.length ? books.length + ' books on your list.' : 'From Goodreads or StoryGraph, or add books by hand.') + '</p></span><span></span></a><p></p>' +
         '<a class="row" href="#/libraries"><span class="row__num">' + (libs.length ? '✓' : '2') + '</span><span><h3>Add your libraries</h3><p>' + (libs.length ? libs.length + (libs.length === 1 ? ' library added.' : ' libraries added.') : 'The same ones you use in Libby.') + '</p></span><span></span></a>' +
         '<div class="card howto"><h3>How it works</h3><ol class="prose"><li>Storytime looks up each book at your libraries and colours it: green to borrow now, orange for a holds queue, red if no library has it.</li><li>Tap a green or orange button to open that book in the Libby app and borrow it or place a hold.</li><li>Everything stays on this phone. No account, no password.</li></ol></div>';
@@ -1146,12 +1190,9 @@
         '</div>' +
         '<div class="actions"><button type="button" class="btn btn--solid" data-act="check">Check my libraries</button><a class="btn" href="#/books">See my books</a></div><div id="chk">' + jobHTML() + '</div>';
     }
-    var latest = CHANGELOG[0];
-    return '<section class="hero"><div class="wrap hero__inner"><h1>' + esc(APP_NAME) + '</h1>' +
-        '<p class="hero__lead">Bring in your Goodreads or StoryGraph list, add the libraries you use in Libby, and see which books you can borrow right now.</p></div></section>' +
-      '<div class="wrap home">' + (due ? '<div class="callout callout--caution"><p class="callout__title">Library card to renew</p><ul class="prose" style="margin:0;padding-left:1.2em">' + due + '</ul></div>' : '') + body +
-        '<a class="card news-strip" href="#/whats-new"><span class="badge" data-badge="news" hidden></span><strong>' + esc(t('nav.whatsNew')) + '</strong>' +
-          (latest ? '<span class="muted">' + esc(tf('home.latest', { title: latest.title, version: latest.version })) + '</span>' : '') + '</a>' + supportCard() + '</div>';
+    return '<div class="wrap home2">' + homeTop(META.tagline || APP_NAME, 'See which of your books you can borrow right now') +
+        (due ? '<div class="callout callout--caution"><p class="callout__title">Library card to renew</p><ul class="prose" style="margin:0;padding-left:1.2em">' + due + '</ul></div>' : '') + '<div class="home2__body">' + body + '</div>' +
+        homeNews() + supportCard() + '</div>';
   };
 
   var FILTERS = [['all', 'All'], ['now', 'Borrow now'], ['wait', 'Holds queue'], ['hold', 'On hold'], ['none', 'Not at libraries'], ['unknown', 'Not checked']];
