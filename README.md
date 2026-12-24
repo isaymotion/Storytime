@@ -6,6 +6,7 @@ Bring in your Goodreads or StoryGraph list, add the libraries you use in Libby, 
 
 ## Features
 
+- **How to Use** (menu > How to Use): short guides to each part of the app, with a guided tour on the real screens. The words and steps are in `data/howto.js`; `js/tour.js` is the shared engine and is the same file in every app.
 - **Bring in a list:** a Goodreads profile link (reads the public Want to Read, Currently Reading and Read shelves), a Goodreads or StoryGraph export file (CSV), or books typed in by hand.
 - **My libraries:** find a library by name, town or county to get its Libby code, or add libraries by code or web address (several at once, separated by commas).
 - **My books:** every book checked at every library. Green = borrow now, orange = holds queue (with the estimated wait), red = not at your libraries. Ebook and audiobook are shown separately, and each coloured button opens that title in Libby.
